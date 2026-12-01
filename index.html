@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>并行分支吸收记录</title>
+<meta name="description" content="把一个并行分支（author 并行写首版、冻结并行）吸收进 nanolize 最新 main 的实施记录：整理出的问题、修改的内容和方式、端到端验证、修改之后的情况。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+/* Layout: one reading column for prose, wide tables scroll in their own boxes; each analysed item is one ruled block. */
+:root {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #18222d; --muted: #586474; --line: #dbe1e7; --soft: #eaeff3;
+  --accent: #0d6470; --accent-soft: #dcefef;
+  --good: #1b6e45; --good-soft: #dff1e6; --warn: #8a5200; --warn-soft: #f8ead1; --hold: #5d5f6b; --hold-soft: #e7e8ee;
+  --bad: #a8332a; --bad-soft: #f8e1dd;
+  --serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161b; --surface: #19212a; --ink: #e4e9ee; --muted: #9aa7b5; --line: #2b3541; --soft: #212b36;
+  --accent: #63c3cd; --accent-soft: #163a40;
+  --good: #6fcb98; --good-soft: #17382a; --warn: #e3ab57; --warn-soft: #3d2e12; --hold: #b3b6c4; --hold-soft: #2a2d38;
+  --bad: #f08a80; --bad-soft: #41201c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #19212a; --ink: #e4e9ee; --muted: #9aa7b5; --line: #2b3541; --soft: #212b36;
+  --accent: #63c3cd; --accent-soft: #163a40;
+  --good: #6fcb98; --good-soft: #17382a; --warn: #e3ab57; --warn-soft: #3d2e12; --hold: #b3b6c4; --hold-soft: #2a2d38;
+  --bad: #f08a80; --bad-soft: #41201c; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.75;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
+.page { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; min-width: 0; }
+header.top { display: flex; flex-direction: column; gap: 12px; border-bottom: 2px solid var(--ink); padding-bottom: 20px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+h1 { font-family: var(--serif); font-size: clamp(26px, 5vw, 36px); line-height: 1.25; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--serif); font-size: 22px; line-height: 1.35; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; font-weight: 700; margin: 0; }
+p { margin: 0; max-width: 46em; }
+.lead { font-size: 16.5px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+code { font-family: var(--mono); font-size: .9em; background: var(--soft); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; max-width: 48em; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+nav.toc a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+nav.toc a:hover, nav.toc a:focus-visible { border-bottom-color: var(--accent); outline: none; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fact b { font-family: var(--mono); font-weight: 500; font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.fact span { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; line-height: 1.6; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { font-weight: 700; background: var(--soft); white-space: nowrap; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); white-space: nowrap; }
+td.id { font-family: var(--mono); white-space: nowrap; color: var(--muted); }
+table.wide { min-width: 760px; }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; white-space: nowrap; line-height: 1.7; }
+.pill.take { background: var(--good-soft); color: var(--good); }
+.pill.change { background: var(--warn-soft); color: var(--warn); }
+.pill.later { background: var(--hold-soft); color: var(--hold); }
+.pill.no { background: var(--bad-soft); color: var(--bad); }
+.note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 6px 6px 0; }
+.note p { max-width: none; }
+.items { display: flex; flex-direction: column; gap: 14px; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.item > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.item > header .id { font-family: var(--mono); color: var(--muted); font-size: 13px; }
+.item > header h3 { flex: 1 1 260px; min-width: 0; }
+.item dl { margin: 0; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); }
+.item dt { padding: 10px 0 10px 16px; font-weight: 700; font-size: 13.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.item dd { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; min-width: 0; }
+.item dl > :nth-last-child(-n+2) { border-bottom: 0; }
+.item dd ul { gap: 4px; max-width: none; }
+@media (max-width: 560px) { .item dl { grid-template-columns: minmax(0, 1fr); } .item dt { border-bottom: 0; padding-bottom: 0; } }
+footer { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+
+table.runs td small { color: var(--muted); }
+table.runs td, table.runs th { white-space: nowrap; }
+table.runs td:first-child { white-space: normal; min-width: 14em; }
+.item dl.two { grid-template-columns: 9em minmax(0, 1fr); }
+h3 { margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <div class="eyebrow">nanolize · 2026-12-01 · 实施记录 · 代码、评审和 CI 已完成；两次最长的真实运行仍在进行</div>
+  <h1>并行分支吸收记录</h1>
+  <p class="lead">按已发布的方案，把一个并行分支（author 并行写首版、冻结并行）吸收进了 nanolize 最新的 main。这一页记录：整理出的问题、修改的内容和方式、端到端验证的情况，以及修改之后的情况。</p>
+  <p>方案页：<a href="https://yukangchen.com/nanolize-parallel-absorb-plan/">并行方案吸收计划</a>（第二版，含 6 条决定）。基点：main <code>ce38e717</code>。交付：分支 <code>claude/parallel-absorb</code>，分支头 <code>b705fb03</code>，拉取请求 #84（草稿；两次长运行结束后标为可评审，不由我合并）。</p>
+  <nav class="toc" aria-label="目录">
+    <a href="#sum">1 结果</a><a href="#problems">2 整理出的问题</a><a href="#changes">3 修改的内容和方式</a><a href="#reviews">4 评审</a><a href="#e2e">5 端到端验证</a><a href="#after">6 修改之后的情况</a><a href="#record">7 记录</a>
+  </nav>
+</header>
+
+<section id="sum">
+  <h2>1. 结果</h2>
+  <p class="lead">朋友分支上已经实现的 12 项全部进了新分支，方案里列的 8 处修改全部做了。实施中又找到并修掉了一批方案里没有预见到的问题，其中最重的几条在移植来的代码本身，是评审和真实运行查出来的。</p>
+  <div class="facts">
+    <div class="fact"><b>103 个文件</b><span>相对 main：+14,768 / −1,229 行，110 个提交（其中 33 个合并）</span></div>
+    <div class="fact"><b>20 次评审</b><span>都由没写那一片的会话做；20 条“必须修”，全部修掉了</span></div>
+    <div class="fact"><b>13 次真实运行</b><span>3 次早跑、10 次最终运行；已结束的 9 次全部交付，llama.cpp 和 detectron2 的最终运行还在进行</span></div>
+    <div class="fact"><b>CI 13 / 13</b><span>含全部修改的版本上 13 项检查全部通过；一共跑了 11 次（最后一次是评审后两处小补丁的版本，正在跑）</span></div>
+  </div>
+  <ul>
+    <li><b>首版并行。</b>开着并行模式时，首版按“一组或两组”写，同时最多 8 个 author；切法改成新规则（规则 2），并在移植的基础上去掉了很小的 scope。真实运行里：detectron2 的 7 个 scope 一组同时写，草稿作业 59.5 分钟交出首版（只含移植的早跑是 124 分钟）；llama.cpp 早跑的首版 120.5 分钟就绪（此前两次参照运行是 143 和 167 分钟）；Codex 会话写 lz4 的 6 个 scope 用了 26.9 分钟。</li>
+    <li><b>冻结并行。</b>设计文件按波试跑、轻量文件跑 7 遍、不再整批重跑、settle 后在观察相同时不重抓、检查 16 个同时。真实运行里：detectron2 最终运行里 36 个 leaf 的设计用了约 40 分钟（早跑 80.5 分钟），排队的设计会话不再等一整波处理完。llama.cpp 的早跑用的是修正之前的版本，冻结反而比参照运行慢（292 对 216 分钟），原因正是 2.2 里按波试跑的缺陷；改过之后的 llama.cpp 运行还在进行。</li>
+    <li><b>移植来的代码里查出的问题比预想的多。</b>按波试跑的部分有 6 处缺陷（例如早一波被拒的文件不再回给设计者重写）；“在副本里慢就回原树重跑”的规则在没读过文件的节点上会把三分之一的检查赶回原树，使 detectron2 的第一次抓取从参照运行的 9.6 分钟变成 31 分钟。这些都修了，第 2 节逐条列出。</li>
+    <li><b>不开并行模式的 job 基本不变。</b>对所有 job 生效的只有：新建 plan 的新切法、依赖环的警告、scenario 进副本、检查在副本里的用时判断、设计文件在重抓里失败时只撤这一个。四个回归小仓库和 tqdm 按 main 上的方式各跑了一次：五次都交付，结果和 main 上一样（四个小仓库全部成功，tqdm 仍只有它一直有的那一个缺口）。</li>
+    <li><b>没有做的：</b>方案里定为“暂缓”的几项（设计者提前开始、评审和第 2 轮同时、节点一次申请），以及编译型 knockout 并行。另有几处小的已知限制，列在 6.3。</li>
+  </ul>
+</section>
+
+
+<section id="problems">
+  <h2>2. 整理出的问题</h2>
+  <p>分两部分：方案页里事先列出的 8 处，和实施过程中才发现的问题。后一部分按来源分：移植来的代码本身、评审、真实运行、拉取请求的 CI。</p>
+
+  <h3>2.1 方案里列的 8 处</h3>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>#</th><th>问题</th><th>怎么改的</th><th>包</th></tr></thead>
+    <tbody>
+      <tr><td class="id">1</td><td>一组里同时写的 author 互相看不到对方的新代码，C/C++ 尤其依赖头文件。</td><td>并行模式下，和别的 scope 的首版在同一组里写的 author，在借给它的文件清单里多一块说明：自己的哪些文件被同组的别的 scope 引用（保持原版的声明，最多列 40 个），自己引用了哪些还没写出来的文件（按原版的声明写，最多列 12 个），其余只给个数。</td><td class="id">first</td></tr>
+      <tr><td class="id">2</td><td>新切法另写了一套 <code>#include</code> 解析和一份后缀清单。</td><td>改用 main 已有的那一条规则和语言表。顺带解决了性能问题：移植的写法对每一行 include 扫一遍所有文件，8,000 个 C 文件要 47 到 54 秒，现在 0.3 秒。</td><td class="id">first</td></tr>
+      <tr><td class="id">3</td><td>新切法仍会切出很小的 scope（1,457 和 5,027 token），每个占一个完整的 author 会话。</td><td>一个功能按文件切段时改成“先装得下的最早一段”；小于上限四分之一的 scope 并进别的 scope（必要时并进它依赖的更早的 scope，或同组更早的段）。llama.cpp 的 14 份 plan 上最小的 scope 从 1,457 变成 17,335 token。</td><td class="id">first</td></tr>
+      <tr><td class="id">4</td><td>检查在本机跑时，设计基准的计时会和还在写的设计者抢处理器。</td><td>计时在本机进行时，一轮的基准文件等到这一轮最后一个设计者结束后再一起计时。评审后又加了一条：按项目声明的性能声明来量的 job 里总是等到最后，这样名额按 owner 的声明顺序分，而不是按设计者结束的先后。</td><td class="id">waves</td></tr>
+      <tr><td class="id">5</td><td>去掉设计末尾的整体试跑后，设计出来的检查自己在重抓里才失败时没有处理。</td><td>这样的文件只撤它自己，重抓一次。评审后收紧为：只有文件自己的失败（失败、超时、各次结果不同）才撤；机器原因没有结论的运行不撤；只是超时的要问两次。</td><td class="id">drop</td></tr>
+      <tr><td class="id">6</td><td>“settle 后不重抓”的判断只比了 Python 的 knockout 文件，也没查 plan 是否过期。</td><td>抓取拆成三步（确认 plan 是当前的、观察、封存），绑定和抓取共用第一步和第三步；“观察相同”比较抓取从 plan 读取的全部内容，并有一条测试记录抓取到底读了 plan 的哪些部分，读到没比较的部分就失败。</td><td class="id">rebind</td></tr>
+      <tr><td class="id">7</td><td>检查批次固定申请 32 GB，和同时数无关。</td><td>一个 job 的每个批次申请同一个数：每个同时跑的检查 4096 MB，最少 32768 MB，默认最多 65536 MB；owner 写了 memory_mb 就按它。</td><td class="id">conc</td></tr>
+      <tr><td class="id">8</td><td>一个检查在副本里慢就回原树单独重跑，每次抓取都重跑。</td><td>先是让 job 记住每个检查单独跑的用时。真实运行之后整条规则重写了，见 2.3。</td><td class="id">conc</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.2 移植来的代码本身的问题</h3>
+  <p>朋友的两个提交此前只有作者自己读过。这次把它们当作两片来评审，同时各包在补测试时也查出了一些。下面每一条都是原分支上就有的。</p>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>问题</th><th>怎么发现的</th><th>怎么改的</th></tr></thead>
+    <tbody>
+      <tr><td>按波试跑：一轮里不是最后一波被拒的文件，下一轮不会回给设计者重写。不用波次时是会的。</td><td>waves 包补 vitest、Jest 测试时；对移植的评审同时独立发现</td><td>“上一轮被拒的文件”按轮计一次，不按波计。</td></tr>
+      <tr><td>按波试跑：会话数比工作线程多时，排队的会话要等一整波试跑结束才能复制设计树；它的时限是等待之前算的；过了开始时间仍会启动。</td><td>对移植的评审；llama.cpp 早跑里实际出现：21 个 leaf、4 个工作线程，会话每 4 个一批，每批都在一波结束的那一分钟才开始，设计用了 190 分钟</td><td>一轮的第一波到来时，为还没复制树的会话留一份这一轮开始时的树，它们复制这一份，不等任何一波；等过之后时限重算；过了开始时间不再启动。</td></tr>
+      <tr><td>按波试跑：一轮里晚启动的会话读到的是被前面几波改过的树和请求，所以设计步骤被打断重来时找不到它，会重跑一遍。</td><td>waves 包对会话的测试</td><td>一轮的每个会话都按这一轮开始时的状态被提问和启动，和不用波次时一样。</td></tr>
+      <tr><td>设计被中止（停止、试跑抛错）时仍然启动所有排队的会话。不用波次的设计也受影响：main 上不会启动。</td><td>对移植的评审；第三轮评审确认不用波次时也变了</td><td>被中止的设计不再启动排队的会话；不用波次的设计恢复成 main 的写法。</td></tr>
+      <tr><td>抓 baseline：在副本里通过、但用时超过轻量上限的检查，回原树重跑三遍，并且失去“可以并行”的标记，之后每次比对候选版都一个接一个跑它。</td><td>对移植的评审（4 个 1.5 秒的检查：抓取 4.2 → 10.3 秒，比对 2.3 → 6.4 秒）；detectron2 早跑（见 2.3）</td><td>“能不能和别的并行”和“单独跑要多久”分成两个问题，见 2.3。</td></tr>
+      <tr><td>settle 后不重抓：在有上游基点的检出里，策略的比较永远不相等，所以从来不会绑定；过期的 plan 也会被封存；被 knockout 预算、缺 GPU 截断的记录照样绑定。</td><td>rebind 包；对它的三轮评审</td><td>两边用同一种方式生成策略；绑定前先确认 plan 是当前的；只绑定“观察完整”的记录（见 2.4）。</td></tr>
+      <tr><td>每一个 job（不只并行模式）：没带强制的抓取遇到同一个 job 另一份 plan 的 baseline 时，改成了强制重抓，没有说明也没有测试。</td><td>对移植的评审</td><td>保留（main 原来把那份 baseline 当作“沿用”交回，随后封存会拒绝它），补了说明和测试。</td></tr>
+      <tr><td>文字：命令行帮助和启动评审的工具说明仍写“8 个同时”，代码已是 16；运行页对所有 job 都写“首版按层”；并行模式的 <code>layers</code> 设置没有出现在任何 host 能读到的文字里。</td><td>准备文档包时检索；对移植的评审；文档的通读</td><td>都改了，并加测试把这些数字和代码里的常量绑在一起。</td></tr>
+      <tr><td>切法：plan 里记的规则号没有任何代码读，另一个版本的 plan 会被悄悄按这一版的规则切；恰好两层的 plan 总是一组；依赖环的警告看的是功能而不是实际排序的组。</td><td>对移植的评审</td><td>plan 保留它自己声明的规则和上限，声明了别的规则号的 plan 被明确拒绝（job 不走任何一步，状态工具照常回答）；两层也按 15% 的规则判断；环按组找。</td></tr>
+      <tr><td>测试：靠 4 秒的 sleep 和时间窗口排先后。</td><td>对移植的评审</td><td>全部改成按事件排序；和时间有关的测试用测试自己的时钟。</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.3 真实运行查出的问题</h3>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>运行</th><th>看到了什么</th><th>原因</th><th>怎么改的</th></tr></thead>
+    <tbody>
+      <tr><td>detectron2 全量，早跑（只含移植的版本）</td><td>主作业第一次抓 77 个检查用了 31.3 分钟；同样的检查在草稿作业里（没有测试策略）12.2 分钟。朋友的参照运行是 9.6 分钟。</td><td>16 个检查同时启动，在一个还没读过这些文件的节点上，每个进程的第一次运行多花约 46 秒（16 个进程同时从共享文件系统导入 torch）。本来只要 8 到 31 秒的 13 个检查因此超过 60 秒，被“在副本里慢就回原树重跑”的规则赶回原树，一个接一个各跑三遍。</td><td>每个检查在副本里本来就会重复跑。第一次超过上限、但有一次重复没超过的，就是轻量的：留在副本里，原树里什么都不跑。只有每次都超过上限的才单独再量一次，而且在一份私有副本里量，不在原树里。记录上的用时仍是第一次的（超时和时间申请按它算），“是否轻量”另记一个数。</td></tr>
+      <tr><td>同上，在三个节点上重放这次抓取的副本阶段</td><td>没读过文件的节点：13 个检查第一次运行 63.9 到 85.9 秒，重复运行 7.0 到 29.6 秒。读过文件的节点：没有一次超过上限。</td><td>同上；开销来自节点，三个节点上分别是约 29、0、54 秒。</td><td>移植的规则下这 13 个检查要在原树里多跑约 375 秒，之后每次比对都串行；新规则下原树里不跑。</td></tr>
+      <tr><td>llama.cpp，早跑</td><td>设计测试 190 分钟；会话每 4 个一批，每批都等上一波试跑（含十几分钟的构建）结束才开始。</td><td>2.2 第二行的缺陷，在真实 job 里出现。</td><td>同 2.2 第二行。最终的 llama.cpp 运行用的是改过的版本。</td></tr>
+      <tr><td>由早跑引出的阅读（没有在运行里出现）</td><td>设计文件的试跑里，第一次运行超过上限的文件不会被重复；如果第一次就在原树里跑（只有一个文件的一波、所有编译型的文件），会直接被判“不是轻量的”而拒绝。按波试跑时，一波只有一个文件是常态。</td><td>同样的冷启动。</td><td>试跑里，第一次通过但超过上限的文件在原处再跑一次（换一个种子）；这一次没超过就是轻量的。</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.4 评审在新写的代码里查出的问题（主要的几条）</h3>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>包</th><th>问题</th><th>怎么改的</th></tr></thead>
+    <tbody>
+      <tr><td class="id">rebind</td><td>“观察完整”一开始写成 5 种情况的排除清单，第二轮评审用真实抓取又举出 3 种（一对 knockout 的运行超过了检查自己的时限、重复运行超时、被信号停了两次）；第三轮又举出 2 种（重复运行失败、被系统杀掉）。</td><td>倒过来写成两张表：抓取“还会再得到”的结局和“不一定”的结局，两张表里都没有的词一律不绑定；一个检查的几次运行结局不一样、被信号结束的，也不绑定。一条测试遍历抓取相关模块能写出的每一个状态词，放不进任何一张表就失败。</td></tr>
+      <tr><td class="id">conc</td><td>“单独再量一次”最初是在原版工作树里跑的：它留下的东西候选版的树里没有，按输出比较的检查会因此判候选版退化。</td><td>改在一份私有副本里跑。</td></tr>
+      <tr><td class="id">conc</td><td>内存默认值随 owner 设的同时数无上限增长，45 个同时就超过节点内存，job 因此被挪到登录机上跑；同一个 job 的探测批次和正式批次申请的内存不一样。</td><td>默认最多 65536 MB；一个 job 的所有批次（含探测）申请同一个数。</td></tr>
+      <tr><td class="id">conc</td><td>批次因内存被调度器结束后，第一版的处理是让冻结中的 job 直接失败。</td><td>改成同样的内存、一半的同时数再发一次，并记住这个数；仍被结束才停，给出能照着做的建议，且不把检查挪到本机。</td></tr>
+      <tr><td class="id">drop</td><td>机器原因没有结论的运行（被信号停了两次、起不来）被当成文件自己的失败而永久删除；失去最后一个文件的 leaf 被默认策略移出版本（main 上是保留原代码）；节点冷启动导致的一次超时就删文件。</td><td>三条都改了：没有结论的运行不撤文件；这样的 leaf 仍按 main 的方式保留原代码；超时要在再抓一次时仍然超时才撤。</td></tr>
+      <tr><td class="id">first</td><td>接口说明最初在不开并行模式的 job 里也会出现（controller 自己的跨层批次）；“还没写”按文件判断，author 合并或删掉的文件会永远被当成没写。</td><td>只在并行模式里给；按 scope 判断是否已写。</td></tr>
+      <tr><td class="id">first</td><td>“声明了别的规则号的 plan”的拒绝，被主线和另外七处代码当成“没有 scope”，于是整份选择被交给一次调用去写。</td><td>拒绝用单独的类型；job 在走第一步之前就被拒；把这样的 job 接到新代码上的续跑也在改动任何东西之前被拒。</td></tr>
+      <tr><td class="id">waves</td><td>修等待问题时，一个旧测试变成依赖时机（节点上 28 次失败 9 次）。</td><td>改测试的夹具，28 次全过。</td></tr>
+      <tr><td class="id">drop</td><td>最后通读文字时对着代码发现：<b>重复</b>运行没有结论（起不来、缺工具链、缺 GPU）时，因为它和第一次运行的状态不同，检查被判成“各次结果不同”，文件当场被撤。</td><td>没有结论的重复运行不参与比较；没有一次有结论的重复时文件留下。重复运行违反运行时规则或输出超限仍算“结果不同”。</td></tr>
+      <tr><td class="id">first</td><td>同一次通读发现：被拒绝的“接管”（把声明了别的规则号的 job 接到新代码上）在拒绝之前已经把 owner 的暂停标记拿掉了，而拒绝的文字说“job 没有任何改变”。</td><td>先问 plan 的切法，再动 job 的任何东西：被拒的接管之后暂停标记原样留着（一条整作业测试读这个文件的字节）。</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.5 拉取请求的 CI 查出的问题</h3>
+  <ul>
+    <li>两个包的文字在合并后才对不上：一句话搬了位置而读者表没跟着改；一个包固定的句子被另一个包改写。之后每次推送前先在集成分支上跑文字类测试。</li>
+    <li>一个测试靠“预算 1 秒”让 knockout 超时，在更快的机器上不成立。改成给一个已经过去的时间点。</li>
+    <li>运行页示例的数据改成 16 个同时后，一个测试还写着 8。改成从代码里读这个数。</li>
+  </ul>
+</section>
+
+
+<section id="changes">
+  <h2>3. 修改的内容和方式</h2>
+
+  <h3>3.1 做法</h3>
+  <ul>
+    <li><b>一个分支，一个拉取请求。</b>分支从 main <code>ce38e717</code> 开出，先把朋友的两个提交原样移过来（保留他的提交和说明；冲突的解法见方案页第 3 节），其余每一处修改都是叠在上面的提交。拉取请求一开始就以草稿打开，用它的 CI 验证每一次推送。</li>
+    <li><b>六个包，五个协作会话。</b>按代码归属分成 <code>first</code>（首版：切法、接口说明）、<code>rebind</code>（settle 后不重抓）、<code>drop</code>（重抓里撤设计文件、运行页）、<code>conc</code>（同时跑的检查：内存、用时、批次）、<code>waves</code>（按波试跑），以及最后通读文字的 <code>docs</code>。每个包在自己的工作树和分支上改，只有主持会话合并和推送。</li>
+    <li><b>每一片都由没写它的会话评审。</b>评审的任务是找错，不是批准：读全部差异，自己写脚本去打破它，把规则逐条拿掉看有没有测试失败。朋友的两个提交也当作两片来评审。评审发现的问题回到写那一片的会话，修正片再评审，直到没有“必须修”的问题为止（第 4 节）。</li>
+    <li><b>每一条新规则都有一条拿掉它就失败的测试。</b>各包一共这样逐条拿掉并确认过约 620 条规则；评审另外自己做了一批。</li>
+    <li><b>真实运行和开发同时进行。</b>只含移植的版本一推上去就先跑了 tqdm、detectron2、llama.cpp 三次早跑，目的是尽早看到冻结并行在真实 job 里的表现。2.3 节的问题就是这样查出来的，早于最终版本好几个小时。</li>
+    <li><b>决定都有记录。</b>过程中的 25 条决定（包括推翻协作会话最初做法的几条）在第 7 节。没有删除任何目录。</li>
+  </ul>
+
+  <h3>3.2 逐包的修改</h3>
+  <div class="items">
+
+  <article class="item">
+    <header><span class="id">移植</span><h3>朋友的两个提交，落到最新的 main 上</h3></header>
+    <dl class="two">
+      <dt>内容</dt><dd>提交一：并行模式下首版按一组或两组写（<code>parallel.layers</code> 可留回按层）、默认 8 个 author、plan 记录切法并按规则 2 切、依赖环的警告、controller 看到三种排法的估算。提交二：按波试跑、轻量文件 7 遍、不再整批重跑、settle 后绑定已有观察、16 个同时、scenario 进副本、慢的检查单独重跑。</dd>
+      <dt>移植</dt><dd>9 个文件冲突，其中 3 个是重新生成的文档。测试设计主文件里朋友把一轮里“设计者结束之后的处理”整体包成了内部函数，main 在同一段里改了很多行；用逐步校验的脚本把 main 的这一段整体缩进后套上他的函数头和调度循环。移植后的版本第一次 CI 就全部通过。</dd>
+    </dl>
+  </article>
+
+  <article class="item">
+    <header><span class="id">first</span><h3>切法和接口说明</h3></header>
+    <dl class="two">
+      <dt>对每个新 plan</dt><dd><ul>
+        <li>C/C++ 文件 include 了什么，用 main 已有的那一条规则读，哪些文件算 C/C++ 由语言表决定。</li>
+        <li>一个功能按文件切段时，文件进“装得下、且排在它引用的段之后的最早一段”；不到上限四分之一的 scope 并进别的 scope。并进了别的功能的段，会告诉它的 author 这些功能是完整交给它的，它们的知识记录和文件优先给它。</li>
+        <li>依赖环的警告按实际排序的组来找（共用文件的功能算一组），不再提不由 author 写的功能。</li>
+        <li>plan 保留自己声明的规则和上限；声明了这一版没有的规则号的 plan 被拒绝。</li>
+      </ul></dd>
+      <dt>并行模式</dt><dd>恰好两层的 plan 也可以按两层写（比一组慢不到 15% 时，按取整前的分钟数算）；首版的 author 得到 2.1 第 1 条的接口说明。</dd>
+      <dt>数字</dt><dd>54 份真实 plan：移植的规则切出 247 个 scope、179 层；现在 232 个、179 层，少 15 个会话。新增 41 条测试，108 条规则被逐条拿掉并确认有测试失败。</dd>
+    </dl>
+  </article>
+
+  <article class="item">
+    <header><span class="id">rebind</span><h3>settle 之后欠的那次抓取</h3></header>
+    <dl class="two">
+      <dt>对每个 job</dt><dd>抓取分成三步，写出的记录逐字段不变。没带强制的抓取遇到同一个 job 另一份 plan 的 baseline 时强制重抓。</dd>
+      <dt>并行模式且 widen</dt><dd>settle 没有把任何功能移出时，欠的那次抓取在“会观察到同样的东西”时直接把已有的观察封存给新 plan，一个检查都不跑；否则照常抓。“同样”包括：plan 里抓取原样读取的部分相等；settle 改动的部分（保留为原样的文件、大小）在每个读它的函数里给出同样的答案；plan 没有过期；已有的记录是观察完整的（2.4 第一行的两张表）。绑定出来的记录有自己的编号和时间，job 的记录写明观察来自哪一次。</dd>
+      <dt>数字</dt><dd>33 条针对绑定的测试，9 个整作业（ES 模块、C、Python 的 leaf）。112 条规则被逐条拿掉并确认有测试失败。真实运行留下的 16 份 baseline 全部满足“观察完整”。</dd>
+    </dl>
+  </article>
+
+  <article class="item">
+    <header><span class="id">drop</span><h3>只在重抓里失败的设计文件；运行页</h3></header>
+    <dl class="two">
+      <dt>对每个 job</dt><dd><ul>
+        <li>设计之后的抓取里，自己的检查失败、或通过了但各次结果不同的设计文件，只撤它自己，再抓一次（只一次）。同一个 leaf 的其他文件和基准文件留下。</li>
+        <li>只是超时的文件要问两次：带着它再抓一次，在那一次里仍不通过（超时、失败或各次结果不同）才撤。没有结论的运行（被信号停了两次、没能启动、缺工具链、缺 GPU）什么都不撤，第一次运行和重复运行都一样。</li>
+        <li>失去最后一个文件的 leaf，settle 时和以前一样保留原代码。</li>
+        <li>留下的文件按字节原样提交，性能合同指向新的提交。</li>
+      </ul></dd>
+      <dt>运行页</dt><dd>按原因说明撤了几个文件、还留几个测试（中英文）；以前对任何撤文件的抓取都写“原版在抓取期间变了”，这是 main 自己的问题，一并改了。并行模式下一组写完的 job，首版一栏的标题不再写“按层”。</dd>
+      <dt>数字</dt><dd>新测试模块 41 条，其中 31 个整作业（Python、vitest、C++ 的设计文件）。121 条规则被逐条拿掉并确认有测试失败。</dd>
+    </dl>
+  </article>
+
+  <article class="item">
+    <header><span class="id">conc</span><h3>同时跑的检查</h3></header>
+    <dl class="two">
+      <dt>内存</dt><dd>2.1 第 7 条。常驻的节点分配只在内存够时才接下一个批次。</dd>
+      <dt>用时</dt><dd>2.3 的新规则，加上：job 记住每个检查单独跑的用时，后面的抓取不再重量已知本来就重的检查。试跑里对第一次运行慢的文件有对应的规则。</dd>
+      <dt>批次被结束</dt><dd>因内存被调度器结束的批次，用同样的内存、一半的同时数再发一次，job 记住这个数；仍被结束才停下来，给出建议（更多内存，或在同样内存下更少的同时数），不把检查挪到本机。</dd>
+      <dt>scenario</dt><dd>记录里运行器自己和父进程的进程号写成占位符，只在它们确实会随运行变化时才替换。</dd>
+      <dt>数字</dt><dd>68 条测试，195 条规则被逐条拿掉并确认有测试失败。一个真实批次按并行模式的设置提交：调度器记录为 16 个处理器、64 GB。</dd>
+    </dl>
+  </article>
+
+  <article class="item">
+    <header><span class="id">waves</span><h3>按波试跑</h3></header>
+    <dl class="two">
+      <dt>并行模式且 widen</dt><dd><ul>
+        <li>一轮里，设计者已经结束的 leaf 的文件先过关卡和试跑，一个 leaf 的几个会话一起；C/C++、Rust、Go、vitest、Jest 的 leaf 和 Python 的一样，每一波在设计树第一次构建的基础上增量构建，不重新构建整个项目。</li>
+        <li>每个文件的结局和不用波次时一样：被拒的文件下一轮回给设计者；一轮通过的文件按这一轮会话的顺序排，而不是按设计者结束的先后。</li>
+        <li>2.2 里和会话有关的四条缺陷的修正；2.1 第 4 条的基准计时。</li>
+      </ul></dd>
+      <dt>其他 job</dt><dd>不用波次的设计和 main 上逐行相同，会话的键逐字节不变。</dd>
+      <dt>数字</dt><dd>测试从 3 条到 75 条，分在 6 个模块里，其中 C 库、Rust crate、Go 模块是真实构建并计数编译次数的。约 60 条规则被逐条拿掉并确认有测试失败。</dd>
+    </dl>
+  </article>
+
+  <article class="item">
+    <header><span class="id">docs</span><h3>技能、文档和程序自己说的话</h3></header>
+    <dl class="two">
+      <dt>内容</dt><dd>约两万五千行文字逐页通读，每一条发现先对着代码核实再改。两遍共改了约 90 句：技能页 22 句，描述 job 的四份文档 44 句，中英文 README 8 句，程序自己说的话（工具说明、命令帮助、job 的事件）14 句。启动评审的工具说明里“在每个 controller job 里按层写”这一段被逐字固定在测试里，这次连测试一起改开。</dd>
+      <dt>测试</dt><dd>新模块 10 条测试，用代码里的常量写出页面上的数字（16、8、7、72,000、15%、各个内存数），并让代码回答页面上说的事情（每种设置下 job 申请几个处理器、多少内存）。</dd>
+    </dl>
+  </article>
+
+  </div>
+
+  <h3>3.3 改完之后，哪条规则对哪种 job 生效</h3>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>对谁</th><th>规则</th></tr></thead>
+    <tbody>
+      <tr><td>每一个 job</td><td>新建的 plan 按规则 2 切并可能带依赖环的警告（已有的 plan 和续跑的 job 不变）；抓 baseline 时 scenario 文件进副本；检查在副本里的用时按“重复运行”判断轻重；批次因内存被结束时减半重发；设计文件在设计后的抓取里自己失败时只撤它自己；没带强制的抓取不再沿用另一份 plan 的 baseline。</td></tr>
+      <tr><td>开了并行模式的 job</td><td>首版按一组或两组写（<code>layers: true</code> 留回按层），默认 8 个 author；首版 author 的接口说明；controller 看到各排法的估算。</td></tr>
+      <tr><td>并行模式且 widen 开着（默认）</td><td>按波试跑、轻量文件 7 遍、不再整批重跑、settle 后在观察相同时绑定而不重抓、检查和 knockout 16 个同时（批次默认申请 65536 MB）。把 widen 设成 false 会连同这些一起关掉，工具说明里现在写明了这一点。</td></tr>
+      <tr><td>不变的</td><td>一个设计文件要过的每一道关卡；不开并行模式时首版的先后；编译型检查不进副本。</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+
+<section id="reviews">
+  <h2>4. 评审</h2>
+  <p>一共 20 次评审，共 20 条“必须修”、82 条“值得修”、138 条备注。每一次都由一个没写那一片、事先不知道任何结论的会话来做：读全部差异，写脚本复现它认为的问题，把规则逐条拿掉看有没有测试失败。评审的顺序是：朋友的两个提交和各包的第一片（第一轮），各包的修正片（第二轮），最后的修正片（第三轮）。20 条“必须修”全部修掉，每条都有测试；“值得修”的绝大多数也修了，没修的在第 7 节的决定里有说明（D16、D21、D25）或列在 6.3。最后一次评审审的是最后三个小片，没有“必须修”。</p>
+  <div class="scroll"><table class="wide"><thead><tr><th>评审</th><th>审的是什么</th><th class="n">必须修</th><th class="n">值得修</th><th class="n">备注</th><th>结果去了哪里</th></tr></thead><tbody>
+<tr><td class="id">port1</td><td>朋友的提交一（首版并行、新切法），移植后</td><td class="n">0</td><td class="n">7</td><td class="n">9</td><td>没有会切错的情况（8 万次生成的切分、54 份真实 plan）；7 条值得修的交给 first（规则号、两层的情况、环的警告）和 docs</td></tr>
+<tr><td class="id">port2</td><td>朋友的提交二（冻结并行），移植后</td><td class="n">3</td><td class="n">7</td><td class="n">9</td><td>3 条必须修：两条在评审结束前已被 waves 修掉，一条（慢的检查失去并行标记）交给 conc；其余分给 waves、rebind</td></tr>
+<tr><td class="id">first1</td><td>first 第一片：include 规则、按段装填、小 scope</td><td class="n">2</td><td class="n">3</td><td class="n">8</td><td>2 条必须修（被整体并入的功能的知识记录没人列；7 条规则没有测试），已修</td></tr>
+<tr><td class="id">conc1</td><td>conc 第一片：批次的内存</td><td class="n">2</td><td class="n">5</td><td class="n">5</td><td>2 条必须修（默认内存无上限；技能页里关于 memory_mb 的一句话不对），已修</td></tr>
+<tr><td class="id">waves12</td><td>waves 第一、二片：移植缺陷的修正、编译型和 Node 的测试、基准计时</td><td class="n">1</td><td class="n">6</td><td class="n">9</td><td>1 条必须修（按声明量性能时名额按设计者结束的先后分），已修</td></tr>
+<tr><td class="id">first2</td><td>first 第二片：接口说明</td><td class="n">1</td><td class="n">5</td><td class="n">5</td><td>1 条必须修（不开并行模式的 job 也拿到了这块说明），已修</td></tr>
+<tr><td class="id">rebind12</td><td>rebind 第一、二片：抓取分三步、观察相同的比较</td><td class="n">1</td><td class="n">4</td><td class="n">10</td><td>1 条必须修（没观察完整的记录也会被绑定），已修</td></tr>
+<tr><td class="id">drop1</td><td>drop 第一片：重抓里撤失败的设计文件</td><td class="n">2</td><td class="n">5</td><td class="n">9</td><td>2 条必须修（机器原因的失败被当成文件的；失去最后一个文件的 leaf 被移出版本），已修</td></tr>
+<tr><td class="id">docs1+2</td><td>docs 两遍通读的文字改动</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td>没有另行评审（见下）</td></tr>
+<tr><td class="id">waves3</td><td>waves 其余部分和修正片</td><td class="n">0</td><td class="n">7</td><td class="n">7</td><td>没有必须修的；7 条值得修的已修</td></tr>
+<tr><td class="id">conc2</td><td>conc 第二到四片和修正片</td><td class="n">1</td><td class="n">6</td><td class="n">8</td><td>1 条必须修（单独再量一次是在原版工作树里跑的），已修</td></tr>
+<tr><td class="id">rebind3</td><td>rebind 修正片一</td><td class="n">1</td><td class="n">4</td><td class="n">8</td><td>1 条必须修（排除清单不完整），改成两张表，已修</td></tr>
+<tr><td class="id">first3</td><td>first 两个修正片</td><td class="n">0</td><td class="n">7</td><td class="n">9</td><td>没有必须修的；值得修的已修</td></tr>
+<tr><td class="id">drop2</td><td>drop 第二、三片和修正片</td><td class="n">2</td><td class="n">4</td><td class="n">7</td><td>2 条必须修（重复运行被信号停掉时仍删文件；文件结果不稳的 leaf 仍被移出版本），已修</td></tr>
+<tr><td class="id">rebind4</td><td>rebind 修正片二（两张表）</td><td class="n">1</td><td class="n">3</td><td class="n">6</td><td>1 条必须修（重复运行失败的检查仍被绑定），已修</td></tr>
+<tr><td class="id">waves4</td><td>waves 最后的修正片</td><td class="n">2</td><td class="n">1</td><td class="n">5</td><td>2 条必须修（一个旧测试变成依赖时机；不用波次的设计被中止时启动排队的会话，来自移植），已修</td></tr>
+<tr><td class="id">first4</td><td>first 最后的修正片</td><td class="n">0</td><td class="n">3</td><td class="n">7</td><td>没有必须修的；3 条值得修的已修</td></tr>
+<tr><td class="id">conc3</td><td>conc 修正片二</td><td class="n">0</td><td class="n">2</td><td class="n">6</td><td>没有必须修的；2 条值得修的，都修了，作为 conc 的修正片三合入</td></tr>
+<tr><td class="id">drop3</td><td>drop 最后的修正片</td><td class="n">1</td><td class="n">2</td><td class="n">6</td><td>1 条必须修的（一行代码）修了，连同最后通读发现的 D22 作为 drop 的最后一片合入；“超时的文件第二次询问仍是整次抓取”保留（D21）</td></tr>
+<tr><td class="id">last1</td><td>最后三个小片：drop 的最后一片（含 D22）、conc 修正片三、first 对 D23 的修正</td><td class="n">0</td><td class="n">1</td><td class="n">5</td><td>没有必须修的；1 条值得修的（一个结果字段只有一半的返回处有测试）和 2 条措辞备注作为两个极小的片补上；其余备注记录在案</td></tr>
+</tbody></table></div>
+  <p>评审没有覆盖的：<code>docs</code> 包两遍通读后的文字改动没有再由另一个会话逐句评审（通读本身就是由只读不改的读者做的，每条发现都对着代码核实过）；最后一次评审之后补的两处小改动（一个结果字段改成只在一处给出；一个事件的单复数和一句注释）只由写它们的会话自己逐条拿掉规则验证，没有再评审。</p>
+</section>
+
+
+<section id="e2e">
+  <h2>5. 端到端验证</h2>
+  <p>每一次都是一次完整的真实运行：一个主持会话拿到仓库和一行调用，自己读仓库、写功能清单、提交，job 在计算节点上跑完冻结、首版、比对、修复和交付。主持会话用 Claude（Fable 5.2，effort high），一次用 Codex。安装的是分支上某个提交的独立副本，下表的“代码版本”就是那个提交。</p>
+  <ul>
+    <li><b>早跑（3 次）</b>：在只含移植的版本 <code>715795b</code> 上跑 tqdm 和 detectron2，在合入了第一批修改的 <code>a20bd85</code> 上跑 llama.cpp。目的是尽早暴露问题，它们不算方案里的 8 次。</li>
+    <li><b>最终运行（10 次）</b>：方案定的 8 次（llama.cpp、detectron2 全量、lz4 的多 scope 选择且不开并行、tqdm 和四个回归小仓库），加一次 Codex 主持的并行运行，加一次最终版本上的 tqdm 并行运行。两个最长的（llama.cpp、detectron2）在 <code>69f1990</code> 上启动，其余在 <code>50aee66</code> 上；两个版本之间的差别是三个很小的修正片，都不改变一个跑到底的 job 的行为（rebind：一个检查的几次运行结局不一样时不绑定；first：声明了别的规则号的 job 的状态查询和续跑；waves：不用波次的设计被中止时的行为和一个测试夹具）。</li>
+  </ul>
+  <h3>5.1 每次运行的结果</h3>
+  <div class="scroll"><table class="wide runs"><thead><tr><th>运行</th><th>代码版本</th><th>结果</th><th class="n">整次</th><th class="n">冻结</th><th class="n">排队</th><th class="n">首版就绪</th><th class="n">检查</th><th class="n">设计文件</th><th>性能</th><th class="n">修复</th><th class="n">花费</th></tr></thead><tbody>
+<tr><td>tqdm · 并行 · 早跑<br><small>Python，单 scope；performance、parallel、pair 都开</small></td><td class="id">715795b</td><td>交付，有缺口</td><td class="n">53</td><td class="n">21</td><td class="n">0</td><td class="n">21</td><td class="n">24</td><td class="n">12</td><td>4 / 4</td><td class="n">0</td><td class="n">47</td></tr>
+<tr><td>detectron2 全量 · 早跑<br><small>Python，8 个 scope；parallel、pair 开</small></td><td class="id">715795b</td><td>交付，有缺口</td><td class="n">274</td><td class="n">140</td><td class="n">0</td><td class="n">124</td><td class="n">179</td><td class="n">102</td><td>—</td><td class="n">1</td><td class="n">322</td></tr>
+<tr><td>llama.cpp · 早跑<br><small>C++，12 个 scope；指定的设置</small></td><td class="id">a20bd85</td><td>交付，有缺口</td><td class="n">508</td><td class="n">292</td><td class="n">23</td><td class="n">120</td><td class="n">154</td><td class="n">120</td><td>8 / 8</td><td class="n">1</td><td class="n">448</td></tr>
+<tr><td>llama.cpp · 最终<br><small>C++；指定的设置：core 范围，只重写 src/，performance、parallel、pair 都开</small></td><td class="id">69f1990</td><td>进行中</td><td class="n">—</td><td class="n">—</td><td class="n">22</td><td class="n">—</td><td class="n">39</td><td class="n">—</td><td>—</td><td class="n">0</td><td class="n">28</td></tr>
+<tr><td>detectron2 全量 · 最终<br><small>Python；全量选择，parallel、pair 开</small></td><td class="id">69f1990</td><td>进行中</td><td class="n">—</td><td class="n">—</td><td class="n">81</td><td class="n">60</td><td class="n">45</td><td class="n">—</td><td>—</td><td class="n">0</td><td class="n">308</td></tr>
+<tr><td>tqdm · 并行 · 最终<br><small>Python；performance、parallel、pair 都开</small></td><td class="id">50aee66</td><td>交付，有缺口</td><td class="n">158</td><td class="n">124</td><td class="n">78</td><td class="n">19</td><td class="n">26</td><td class="n">15</td><td>4 / 4</td><td class="n">0</td><td class="n">60</td></tr>
+<tr><td>lz4 全选 · 不开并行 · 最终<br><small>C，多个 scope；performance 开</small></td><td class="id">50aee66</td><td>进行中</td><td class="n">—</td><td class="n">92</td><td class="n">13</td><td class="n">—</td><td class="n">39</td><td class="n">20</td><td>—</td><td class="n">0</td><td class="n">34</td></tr>
+<tr><td>lz4 全选 · 并行 · Codex 主持<br><small>C；performance、parallel、pair 都开；author、设计者、controller 都是 Codex 会话</small></td><td class="id">50aee66</td><td>进行中</td><td class="n">20</td><td class="n">132</td><td class="n">65</td><td class="n">42</td><td class="n">32</td><td class="n">17</td><td>—</td><td class="n">1</td><td class="n">没有记录</td></tr>
+<tr><td>tqdm · 回归<br><small>Python；和 main 上同样的调用（不开并行）</small></td><td class="id">50aee66</td><td>交付，有缺口</td><td class="n">104</td><td class="n">41</td><td class="n">0</td><td class="n">—</td><td class="n">26</td><td class="n">14</td><td>2 / 2</td><td class="n">1</td><td class="n">61</td></tr>
+<tr><td>python-dotenv · 回归<br><small>Python；不带任何开关</small></td><td class="id">50aee66</td><td>交付</td><td class="n">52</td><td class="n">9</td><td class="n">19</td><td class="n">—</td><td class="n">9</td><td class="n">—</td><td>—</td><td class="n">0</td><td class="n">21</td></tr>
+<tr><td>uuid · 回归<br><small>Go；不带任何开关</small></td><td class="id">50aee66</td><td>交付</td><td class="n">150</td><td class="n">66</td><td class="n">17</td><td class="n">—</td><td class="n">55</td><td class="n">42</td><td>—</td><td class="n">0</td><td class="n">69</td></tr>
+<tr><td>superjson · 回归<br><small>TypeScript；不带任何开关</small></td><td class="id">50aee66</td><td>交付</td><td class="n">89</td><td class="n">3</td><td class="n">10</td><td class="n">—</td><td class="n">9</td><td class="n">—</td><td>—</td><td class="n">1</td><td class="n">39</td></tr>
+<tr><td>antfu/utils · 回归<br><small>TypeScript；不带任何开关</small></td><td class="id">50aee66</td><td>交付</td><td class="n">57</td><td class="n">8</td><td class="n">0</td><td class="n">—</td><td class="n">14</td><td class="n">4</td><td>—</td><td class="n">1</td><td class="n">37</td></tr>
+</tbody></table></div>
+  <p>单位：分钟、美元。“整次”从主持会话启动到它结束；“冻结”是主作业从开始到封存；“首版就绪”是草稿作业从开始到交出首版（开 pair 的运行）。花费是主持会话加上 job 启动的所有会话；Codex 主持的运行不记录花费。“排队”是这个 job 的检查批次在调度器队列里等待的分钟数合计（job 自己的事件里记的），包含在前面几栏的用时里；早跑时没有排队的压力。这一晚有两件和代码无关的事拉长了最终运行：一是 23:27 UTC 起集群调度器的主控制器反复宕机，调度命令间歇性地超过 nanolize 的 30 秒时限，几个 job 因此暂停、由主持会话恢复，几次提交没有得到答复而重发；二是十一个运行同时进行，占满了账户在调度器上的处理器和内存配额。另外，这个集群有两种计算节点，两个回归运行的批次中途落到了另一种节点上，job 按 main 原有的规则在那里把 baseline 重抓了一次。没有运行因为这些失败。我做过两次人工干预，都是结束一个已经没有事情可做、却还占着配额的节点分配（detectron2 主作业的一个空闲分配；llama.cpp 早跑已经答复完的性能测量批次），让排队快到等待上限的 detectron2 批次能开始；此外没有碰过任何运行。最后的分支头比 <code>50aee66</code> 又多了几个小片（文字的最后一遍、drop 的最后一片、conc 的修正片三、first 对接管的修正、最后一次评审后的两处小补丁），改的都是特定情况下才走到的路径（设计文件超时或重复运行没有结论、批次因内存被结束之后挪到本机、被拒绝的接管），没有为它们重跑；CI 在最后的分支头上跑。</p>
+
+  <h3>5.2 冻结和首版的用时</h3>
+  <div class="scroll"><table class="wide"><thead><tr><th>运行</th><th class="n">第一次抓</th><th class="n">设计测试</th><th>设计里试跑了几次</th><th class="n">设计后抓</th><th class="n">冻结合计</th><th>首版怎么写的</th></tr></thead><tbody>
+<tr><td>tqdm · 并行 · 早跑</td><td class="n">2.2</td><td class="n">15.2</td><td>1</td><td class="n">2.9</td><td class="n">21</td><td>1 个 18 分钟</td></tr>
+<tr><td>detectron2 全量 · 早跑</td><td class="n">31.3</td><td class="n">80.5</td><td>7</td><td class="n">25.4</td><td class="n">140</td><td>8 个一组 51 分钟；1 个 51 分钟</td></tr>
+<tr><td>llama.cpp · 早跑</td><td class="n">18.0</td><td class="n">189.6</td><td>9</td><td class="n">77.6</td><td class="n">292</td><td>4 个一组 42 分钟；8 个一组 60 分钟</td></tr>
+<tr><td>llama.cpp · 最终</td><td class="n">33.5</td><td class="n">—</td><td>—</td><td class="n">—</td><td class="n">—</td><td>—</td></tr>
+<tr><td>detectron2 全量 · 最终</td><td class="n">33.7</td><td class="n">—</td><td>1</td><td class="n">—</td><td class="n">—</td><td>7 个一组 52 分钟</td></tr>
+<tr><td>tqdm · 并行 · 最终</td><td class="n">34.0</td><td class="n">76.3</td><td>4</td><td class="n">14.0</td><td class="n">124</td><td>1 个 17 分钟</td></tr>
+<tr><td>lz4 全选 · 不开并行 · 最终</td><td class="n">14.4</td><td class="n">44.3</td><td>1</td><td class="n">18.2 + 13.7</td><td class="n">92</td><td>—</td></tr>
+<tr><td>lz4 全选 · 并行 · Codex 主持</td><td class="n">1.1</td><td class="n">117.8</td><td>8</td><td class="n">12.7</td><td class="n">132</td><td>6 个一组 27 分钟；1 个 12 分钟</td></tr>
+<tr><td>tqdm · 回归</td><td class="n">3.7</td><td class="n">30.8</td><td>3</td><td class="n">5.9</td><td class="n">41</td><td>1 个 20 分钟</td></tr>
+<tr><td>python-dotenv · 回归</td><td class="n">8.8</td><td class="n">0.0</td><td>—</td><td class="n">—</td><td class="n">9</td><td>1 个 8 分钟</td></tr>
+<tr><td>uuid · 回归</td><td class="n">1.0</td><td class="n">45.2</td><td>1</td><td class="n">19.7 + 21.5</td><td class="n">66</td><td>1 个 11 分钟</td></tr>
+<tr><td>superjson · 回归</td><td class="n">3.0</td><td class="n">0.0</td><td>—</td><td class="n">8.6</td><td class="n">3</td><td>1 个 23 分钟</td></tr>
+<tr><td>antfu/utils · 回归</td><td class="n">1.4</td><td class="n">4.2</td><td>1</td><td class="n">2.3</td><td class="n">8</td><td>1 个 7 分钟</td></tr>
+</tbody></table></div>
+  <p>单位：分钟，各阶段的用时包含排队。“设计里试跑了几次”：并行模式下是按波试跑的次数，不开并行模式时每一轮设计结束后试跑一次。“设计后抓”有两个数时，第二个是 settle 之后的那一次。草稿作业不设计测试，表里只列主作业；“首版怎么写的”取自草稿作业（开 pair 的运行）或主作业。</p>
+
+  <h3>5.3 和之前的运行比</h3>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>仓库</th><th>之前</th><th>早跑（移植的版本）</th><th>最终</th></tr></thead>
+    <tbody>
+      <tr><td class="id">llama.cpp<br><small>指定的设置</small></td><td>两次参照运行（上一项工作，同样的设置）：整次 244 / 200，冻结 216 / 168，其中设计 158 / 110、设计后抓取 40 / 37；首版就绪 167 / 143</td><td>首版就绪 120.5（两组：4 个，再 8 个）。冻结 292：第一次抓 18.0，设计 189.6，设计后抓 77.6。主作业到交付 406。交付，有缺口；1 次修复</td><td>进行中（首版：10 个 scope 一组，同时 8 个）</td></tr>
+      <tr><td class="id">detectron2 全量</td><td>朋友报告里的参照运行：整次 176，冻结 113，首版 41.7，第一次抓 9.6。11 月 24 日在 main 上的一次：提交后 6 小时 57 分钟，3 次修复</td><td>首版就绪 124（8 个 scope 一组 51.3，其中一个又重写 51.4）。冻结 140：第一次抓 31.3，设计 80.5，设计后抓 25.4。主作业 178，整次 274。交付，有缺口；1 次修复</td><td>进行中。首版就绪 59.5（7 个 scope 一组 51.8）。第一次抓 33.7（其中排队 26.5）；设计约 40</td></tr>
+      <tr><td class="id">tqdm<br><small>并行、pair、性能</small></td><td>没有同样设置的运行</td><td>整次 53；主作业 25（设计 15.2）；首版就绪 21</td><td>整次 158；主作业 128，其中排队 78；首版就绪 19。交付结果相同</td></tr>
+      <tr><td class="id">tqdm<br><small>和 main 上同样的调用</small></td><td>整次 81，主作业 61</td><td>—</td><td>整次 104，主作业 68（设计 30.8）。交付结果相同</td></tr>
+      <tr><td class="id">lz4 全选<br><small>不开并行</small></td><td>上一项工作的 pair 运行：155（3 个 scope 一个接一个写）</td><td>—</td><td>进行中</td></tr>
+      <tr><td class="id">四个小仓库<br><small>主作业分钟</small></td><td>python-dotenv 21，uuid 48，superjson 101，antfu/utils 23</td><td>—</td><td>python-dotenv 34（其中排队 19），uuid 116（排队 17；批次落到另一种节点上，按 main 的规则重抓一次 22），superjson 74（排队 11；同样重抓一次 9），antfu/utils 32。四个都成功</td></tr>
+    </tbody>
+  </table></div>
+  <p>单位：分钟。“之前”来自上一项工作在当时的 main 上的运行和朋友报告里的参照运行。每次运行的功能清单和检查是主持会话当场写的，数量各不相同，所以这张表只能比量级；“最终”一栏的用时含当晚的排队。</p>
+
+  <h3>5.4 这些运行说明了什么</h3>
+  <ul>
+    <li><b>首版一组写，在三个仓库上都按预期工作。</b>detectron2 的 7 个 scope 同时写，51.8 分钟写完，草稿作业 59.5 分钟交出首版（早跑 124 分钟，朋友的参照运行里首版是 41.7 分钟）。llama.cpp 早跑按当时的版本分两组写，120.5 分钟就绪（参照 167 和 143）；最终运行里 10 个 scope 一组、同时 8 个，进行中。 Codex 会话写 lz4 的 6 个 scope 一组用了 26.9 分钟。</li>
+    <li><b>按波试跑的缺陷修掉之后，设计明显变快。</b>detectron2：36 个 leaf，32 个会话同时开始，排队的第 33 个会话在第一波开始处理的那一秒拿到位置、15 秒后开始（早跑的 llama.cpp 里每一批都要等上一波处理完）；设计约 40 分钟结束，早跑是 80.5 分钟。llama.cpp 的最终运行进行中。</li>
+    <li><b>方案第 5 条的问题在真实 job 里出现了。</b>llama.cpp 早跑（那个版本还没有 drop 包）设计后的抓取里，154 个检查有一个失败：一个设计文件的构建被共享文件系统中断。结果整份 baseline 被记为“未验证”，交付带上了“原版覆盖不完整”的缺口。按最终版本的规则，这一个文件会被单独撤掉、baseline 再抓一次，缺口不会出现。它同时暴露了一个没解决的情况：这个文件其实是因为机器的原因被撤的（6.3）。</li>
+    <li><b>“在副本里慢就回原树重跑”的新规则。</b>detectron2 最终运行第一次抓取 45 个检查，33.7 分钟里有 26.5 分钟是在队列里等，实际运行约 7 分钟；早跑是 77 个检查、没有排队、31.3 分钟。两次的检查清单不同（主持会话各自写的），只能说明量级。</li>
+    <li><b>在配额小的账户上，并行模式的批次会互相排队。</b>并行模式下每个批次申请 16 个处理器；一个 job 的所有批次申请同一个内存数，所以 detectron2 的一个只有 2 个检查的试跑批次也申请 16 核、64 GB，为等内存配额排了 28 分钟。另外，pair 的主作业会把冻结用的节点分配空着保留 900 秒（main 原有的设置），而按波试跑的每一波各发自己的批次，于是同一个 job 一边空占着 16 核，一边为自己的下一个批次排队。在没有配额限制的账户上这没有代价；方案里暂缓的“整个冻结只申请一次节点”正是解决这一点的。</li>
+    <li><b>调度器不稳时 job 的表现。</b>主控制器宕机期间，job 暂停并说明原因、提交没有答复时按名字查询后重发、主持会话恢复暂停的 job。11 个运行没有一个因此失败。这些都是 main 原有的机制，这个分支没有改。</li>
+    <li><b>Codex 主持的运行。</b>进行中。</li>
+    <li><b>settle 之后绑定而不重抓：到目前为止没有一个并行模式的运行走到这一步。</b>已结束的两次并行运行（tqdm、Codex 主持的 lz4）都没有 settle。不开并行模式的 lz4 运行有一次 settle（把两个功能保留为原版代码，没有移出任何功能），之后按 main 的方式把 39 个检查强制重抓了一遍，13.7 分钟。把最终版本的比较函数放到这次运行自己的记录上，每一条都满足；重抓出来的结果也确实和前一次相同（53 对 knockout 没有一对不同）。也就是说，同样的 job 开着并行模式时，这一步是几秒钟的绑定，而不是 13.7 分钟。llama.cpp 和 detectron2 的最终运行封存之后补充。</li>
+  </ul>
+</section>
+
+
+<section id="after">
+  <h2>6. 修改之后的情况</h2>
+  <h3>6.1 分支现在是什么样</h3>
+  <ul>
+    <li>分支 <code>claude/parallel-absorb</code>，分支头 <code>b705fb03</code>，基于 main <code>ce38e717</code>：103 个文件，+14,768 / −1,229 行，其中测试 52 个文件、+10,071 行，新增 10 个测试文件。</li>
+    <li>拉取请求 #84：草稿状态，说明已写好；两次长运行结束、确认没有新的问题后标为可评审。合并由仓库的所有者决定。</li>
+    <li>CI：一共 11 次。只含移植的版本第一次就 13 项全过；含全部包的版本（第 8 次）和含最后三个小片的版本（第 10 次）13 项全过；1 次因两条文字测试失败（下一次推送修好）；3 次被后一次推送取消（D17、D24）；第 11 次是最后的分支头，正在跑。</li>
+  </ul>
+  <h3>6.2 相对方案的出入</h3>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>方案里说的</th><th>实际</th></tr></thead>
+    <tbody>
+      <tr><td>朋友分支上已经实现的 12 项全部吸收，带 8 处修改。</td><td>都做了。第 8 处（慢的检查单独重跑）在真实运行之后重写：原来的规则保留的只是“不因负载丢 knockout”这个目的。</td></tr>
+      <tr><td>“settle 后不重抓”的比较扩大到 Node 和编译型。</td><td>做了，并且比方案要求的更严：只绑定观察完整的记录，过期的 plan 不绑定。</td></tr>
+      <tr><td>一个拉取请求。</td><td>一个，#84。</td></tr>
+      <tr><td>八次真实运行，估计 1,000 到 1,300 美元。</td><td>进行中。到目前为止：3 次早跑 817 美元（方案之外加的，D3），最终运行已花约 660 美元。</td></tr>
+      <tr><td>对 llama.cpp 整次少 10 到 40 分钟。</td><td>进行中。</td></tr>
+      <tr><td>知情一：冻结并行没有被真实运行检验过，真跑很可能暴露问题。</td><td>确实暴露了：2.2 和 2.3 节的问题大多不是读代码能看出来的。</td></tr>
+    </tbody>
+  </table></div>
+  <h3>6.3 留下没做的，和已知的限制</h3>
+  <ul>
+    <li>方案里定为这一轮不做的：设计者不等第一次抓完就开始、评审和第 2 轮设计同时、整个冻结只申请一次节点；数据表不计入 scope 大小、scope 上限可配置、合并后的名字检查；编译型 knockout 并行。</li>
+    <li>编译型检查仍然不进副本，在原树里一个接一个跑，“16 个同时”对它们不起作用。llama.cpp 的冻结因此仍然是关键路径。</li>
+    <li>一个设计文件在设计后的抓取里超时，现在的做法是整个再抓一次；更省的做法是在看到超时的那次抓取里只把这一个检查再跑一次。这要改到抓取内部，没有放进这个拉取请求。</li>
+    <li>小 scope 的合并省的是会话数（llama.cpp 的 14 份 plan 上少 15 个会话），不是时间：不开并行模式、按层写的 job 在其中 11 份 plan 上按估算要多写最多 18 分钟。</li>
+    <li>新写的首版接口说明、“另一个规则号的 plan”的拒绝、因内存减半重发批次：都有测试，但在这些真实运行里没有被走到：没有批次因内存被调度器结束，没有 job 带着别的规则号的 plan。</li>
+    <li>这个集群的调度器在内存不够时只结束一个进程而不是整个批次，所以“批次被结束后减半重发”这条路径在这里很难真实走到，是用测试里自带的调度器验证的。</li>
+    <li>文字的最后一遍通读和最后一次评审还指出几处小的不一致，没有改：声明了别的规则号的 job，状态查询仍然提示可以接管（查询每几秒读一次，plan 有几兆，不适合每次都读）；批次减半之后，运行页显示的“同时数”仍是设置里的数，减半后的批次申请的处理器数也仍按原来的同时数；恢复 job 的工具说明在内存原因之后仍提到“把检查挪到本机”这个选项（改它会改变操作合同的摘要）；main 原有的规则“owner 的恢复即使被拒绝也会取消暂停”没有动。</li>
+    <li>计算节点上整作业的测试在负载高时会超时（main 上同样），这次以拉取请求的 CI 为准；各包在节点上跑各自碰到的模块时，失败的都是 main 在同一环境下同样失败的那几个。</li>
+  </ul>
+</section>
+
+
+<section id="record">
+  <h2>7. 记录</h2>
+  <h3>7.1 时间线（UTC，11 月 30 日至 12 月 1 日）</h3>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>时间</th><th>事情</th></tr></thead>
+    <tbody>
+      <tr><td class="id">15:35</td><td>目标下达。从 main <code>ce38e717</code> 开出分支，移植朋友的两个提交，打开草稿拉取请求；给五个协作会话各写一份任务说明。</td></tr>
+      <tr><td class="id">15:45</td><td>在只含移植的版本上启动 tqdm 和 detectron2 的早跑；两个评审会话开始审朋友的两个提交。</td></tr>
+      <tr><td class="id">16:30</td><td>移植后的版本第一次 CI：13 项全部通过。</td></tr>
+      <tr><td class="id">16:32 – 17:30</td><td>各包的第一片合入（<code>first</code>、<code>conc</code>、<code>waves</code>、<code>rebind</code>、<code>drop</code>）；llama.cpp 的早跑在合入第一批修改的版本上启动；<code>docs</code> 包开始通读。</td></tr>
+      <tr><td class="id">16:38</td><td>tqdm 的早跑交付：53 分钟。</td></tr>
+      <tr><td class="id">17:29 – 18:38</td><td>第一轮 8 次评审陆续完成，12 条“必须修”分发给各包。</td></tr>
+      <tr><td class="id">18:08</td><td>detectron2 早跑里第一次抓取慢的原因查清（冷启动加上移植的用时规则），定下新的规则（D14、D15）。</td></tr>
+      <tr><td class="id">19:12 – 20:19</td><td>各包的修正片合入；第二轮评审开始；<code>docs</code> 的第二遍通读合入。</td></tr>
+      <tr><td class="id">20:18</td><td>detectron2 的早跑结束：4 小时 34 分钟，交付，有一个缺口。</td></tr>
+      <tr><td class="id">20:52</td><td>第二轮 5 次评审完成；llama.cpp 早跑的设计阶段显示出“会话等着整波处理完”的缺陷，<code>waves</code> 的修正片针对它。</td></tr>
+      <tr><td class="id">21:01 – 22:38</td><td>第二轮的修正片合入；第三轮评审（只审最后的修正片）；第七次 CI 13 项全部通过。</td></tr>
+      <tr><td class="id">22:13</td><td>两个最长的最终运行（llama.cpp、detectron2）启动。</td></tr>
+      <tr><td class="id">22:41</td><td>所有包的片都在的版本推送，其余 8 次最终运行启动。</td></tr>
+      <tr><td class="id">23:16</td><td>文字的最后一遍通读在两个包的代码里各发现一处问题（D22、D23），分给写它们的会话。</td></tr>
+      <tr><td class="id">23:27 起</td><td>集群调度器的主控制器反复宕机，调度命令间歇性地慢过 nanolize 的 30 秒时限；同时十一个运行占满了账户的处理器配额，检查批次排队。几个 job 因此暂停后由主持会话恢复，没有运行因此失败。</td></tr>
+      <tr><td class="id">23:44</td><td>第八次 CI（所有包的片）13 项全部通过。</td></tr>
+      <tr><td class="id">00:19</td><td>最后三个小修正片合入并推送；对这三片的最后一次评审开始。</td></tr>
+      <tr><td class="id">01:15</td><td>llama.cpp 的早跑交付（有缺口）：行为检查全部通过，性能验收通过。</td></tr>
+      <tr><td class="id">01:23</td><td>第十次 CI（所有片）13 项全部通过；最后一次评审没有“必须修”，两处小补丁合入。</td></tr>
+      <tr><td class="id">01:25</td><td>推送最后的分支头。</td></tr>
+    </tbody>
+  </table></div>
+  <h3>7.2 过程中的决定</h3>
+  <p>目标里说明了遇到需要决策的事自己决定并做好记录。下面是全部 25 条的要点。</p>
+  <div class="scroll"><table class="wide">
+    <thead><tr><th>#</th><th>决定</th><th>原因</th></tr></thead>
+    <tbody>
+      <tr><td class="id">D1</td><td>分支叫 <code>claude/parallel-absorb</code>；朋友的两个提交保留为两个独立的提交，其余修改都叠在上面；拉取请求一开始就以草稿打开。</td><td>保留出处；每一次推送都能用拉取请求的 CI 验证。</td></tr>
+      <tr><td class="id">D2</td><td>六个包各在自己的工作树和分支上写，只有主持会话合并（保留合并提交）；每一片由没写它的会话评审。</td><td>多个会话同时改同一个仓库而不互相覆盖；写的人不评自己。</td></tr>
+      <tr><td class="id">D3</td><td>在只含移植的版本上先做早跑，和开发同时进行；早跑不算方案的 8 次，花费单独记。</td><td>朋友的第二个提交从没在真实 job 里跑过；真实 job 暴露什么，决定各包该做什么。</td></tr>
+      <tr><td class="id">D4</td><td>真实运行的处理器和内存按以往同类运行实际用到的量申请；llama.cpp 的早跑等 tqdm 结束后才启动。</td><td>不超出账户的内存额度，也不让 8 个 author 同时写时内存不够。</td></tr>
+      <tr><td class="id">D5</td><td>detectron2 的运行：全量选择，pair 和并行开，不带性能验收。</td><td>朋友的参照运行和 11 月 24 日的运行都没带；带上之后，较早的一次运行用了 18 小时。</td></tr>
+      <tr><td class="id">D6</td><td>朋友的两个提交和其他片一样被评审。</td><td>它们占这个拉取请求改动的三分之二，而方案里的分析只是主持会话自己读代码得出的。</td></tr>
+      <tr><td class="id">D7</td><td>在方案的 8 次之外加一次 Codex 主持的运行（多 scope、并行模式）。</td><td>目标里点名了用 Codex 验证；要看 Codex 会话做 author、设计者和 controller 时，一组首版和按波设计的表现。</td></tr>
+      <tr><td class="id">D8</td><td>片一交上来就合并，评审同时进行，评审的发现作为修正片回来；集成分支只在没有 CI 在跑时推送；真实运行从本地的分支头安装。</td><td>一次推送会取消正在跑的 CI（约 50 分钟一轮）；等评审完再合并会把所有包串成一列。</td></tr>
+      <tr><td class="id">D9</td><td><code>first</code> 的小 scope 规则照它写的用：很小的 scope 可以并进它依赖的更早的 scope。</td><td>54 份真实 plan 上少 15 个 author 会话，层数不变；代价是不开并行模式时几份 llama.cpp 的 plan 按估算多写十几分钟。</td></tr>
+      <tr><td class="id">D10</td><td><code>conc</code> 的三条决定成立：内存规则对每个 job 生效；只设处理器数不提高内存；测量批次跟随它自己的同时数。</td><td>同一个数不该有两个算法；手动设了更多同时数的 job 因此会比以前多申请内存，文档里写明了。</td></tr>
+      <tr><td class="id">D11</td><td>因内存被调度器结束的批次，用同样的内存、一半的同时数再发一次；仍被结束才报出专门的原因，并且不把检查挪到本机。</td><td>最初的做法在第一次这样的批次就让 job 在冻结里失败，对没人看着的运行太硬。</td></tr>
+      <tr><td class="id">D12</td><td>批次的默认内存只随同时数涨到 16 个为止（最少 32768 MB，最多 65536 MB）；手动设到 16 个以上的，内存也要自己设。</td><td>不设上限的默认值在 45 个同时的时候要的内存超过一个节点有的，job 会因此丢掉节点。</td></tr>
+      <tr><td class="id">D13</td><td>接口说明只给并行模式的 job，并且给一次调用里和别的 scope 同组写的每一个首版。</td><td>main 在不开并行模式的 job 里也会给某些调用标上“同时写的层”；这样的 job 读到的索引应当和以前一字不差。</td></tr>
+      <tr><td class="id">D14</td><td>“一个检查能不能和别的同时跑”和“它单独跑要多久”是两个问题：在副本里通过并且可重复的检查保留“可并行”的标记，单独跑只给出用时。</td><td>移植的规则把每个慢检查的标记都拿掉了，之后每一次比对都要一个一个地跑它们。</td></tr>
+      <tr><td class="id">D15</td><td>在副本里第一次运行超过轻量上限、但有一次重复在上限之内的检查算轻量，在副本里定案；只有每一次都超的才单独计时。</td><td>移植的规则把只慢了一次的检查都送回原树连跑三遍；在没读过文件的节点上，这是一次抓取里三分之一的检查。</td></tr>
+      <tr><td class="id">D16</td><td>没有做：评审对移植提交一的一条“值得修”（把依赖环上的组排在只依赖这个环的东西之前）。</td><td>会移动每一份带环的 plan 的 scope（54 份真实 plan 里的 11 份）；警告已经点出了环，这是方案承诺的。</td></tr>
+      <tr><td class="id">D17</td><td>第四次 CI 跑到约 50 分钟里的第 30 分钟时被一次推送取消。</td><td>那个版本已知有一条测试失败，下一个版本修了它；跑下一个版本能更早得到更多信息。</td></tr>
+      <tr><td class="id">D18</td><td>试跑里第一次运行通过但超过轻量上限的文件，在原地换一个种子再跑一次；重复在上限之内就算轻量。</td><td>按波试跑时，单个文件在没读过文件的节点上跑第一次是常态；不这样，设计者会因为节点的冷启动被告知“不够轻量”。</td></tr>
+      <tr><td class="id">D19</td><td>设计文件只有在带着它再抓一次仍然超时的时候，才因为超时被撤掉。</td><td>没读过文件的节点会给第一次运行加上 46 秒以上，而撤掉一个设计文件是收不回来的。</td></tr>
+      <tr><td class="id">D20</td><td>两个最长的最终运行（llama.cpp、detectron2）在 <code>69f1990</code> 上启动，早于三个还在写的小修正片；短的运行在包含它们的版本上跑。</td><td>这三片都不改变一个跑到底的 job 的行为；等它们会让最长的运行晚半小时以上结束。</td></tr>
+      <tr><td class="id">D21</td><td>超时的设计文件的第二次询问，在这个拉取请求里仍然是一次完整的抓取。</td><td>更省的做法要改到抓取内部，交付前没有真实运行能检验它；写在 6.3 里留给以后。</td></tr>
+      <tr><td class="id">D22</td><td>设计文件的<b>重复</b>运行没有结论（起不来、缺工具链或 GPU、被信号停了两次）时不撤文件，和第一次运行没有结论时一样；重复运行违反运行时规则或输出超限仍算“各次结果不同”。</td><td>文字的最后一遍通读对着代码发现：这样的重复运行会让文件当场被撤，而撤掉是收不回来的。</td></tr>
+      <tr><td class="id">D23</td><td>被拒绝的“接管”不再拿掉 owner 的暂停标记：先问 plan 的切法，再动 job 的任何东西。三句“job 没有任何改变”的文字不改。</td><td>同一遍通读发现：拒绝之前暂停标记已经被拿掉，之后别人在 plan 自己的版本上就能恢复这个 job。</td></tr>
+      <tr><td class="id">D24</td><td>第九次 CI 跑到第 32 分钟时被一次推送取消。</td><td>新的分支头在它之上多了三个小修正片，无论第九次结果如何，新的分支头都需要自己的一次 CI。</td></tr>
+      <tr><td class="id">D25</td><td>没有做：设计文件的<b>构建</b>在设计后的抓取里失败时，先再问一次、仍失败才算文件自己的失败。</td><td>早跑的 llama.cpp 里出现了这种情况（共享文件系统中断了一次构建）。它牵涉到“构建失败”对所有编译型检查的含义，交付前没有运行能检验；写在 6.3 里。</td></tr>
+    </tbody>
+  </table></div>
+  <h3>7.3 清理</h3>
+  <p>没有删除任何目录或运行记录。各协作会话用过的临时检出由它们自己清掉并记在各自的交接文件里；工作区里的工作树、早跑和最终运行的记录都留着。</p>
+</section>
+
+<footer>并行分支吸收记录 · nanolize · 2026-12-01 · 分支 claude/parallel-absorb，分支头 b705fb03，基于 main ce38e717</footer>
+
+
+</div>
+</body>
+</html>
