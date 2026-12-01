@@ -87,7 +87,7 @@ h3 { margin-top: 6px; }
 <div class="page">
 
 <header class="top">
-  <div class="eyebrow">nanolize · 2026-12-01 · 实施记录 · 代码、评审和 CI 已完成；两次真实运行仍在进行</div>
+  <div class="eyebrow">nanolize · 2026-12-01 · 实施记录 · 代码、评审和 CI 已完成；最后一次真实运行（llama.cpp）仍在进行</div>
   <h1>并行分支吸收记录</h1>
   <p class="lead">按已发布的方案，把一个并行分支（author 并行写首版、冻结并行）吸收进了 nanolize 最新的 main。这一页记录：整理出的问题、修改的内容和方式、端到端验证的情况，以及修改之后的情况。</p>
   <p>方案页：<a href="https://yukangchen.com/nanolize-parallel-absorb-plan/">并行方案吸收计划</a>（第二版，含 6 条决定）。基点：main <code>ce38e717</code>。交付：分支 <code>claude/parallel-absorb</code>，分支头 <code>b705fb03</code>，拉取请求 #84（草稿；两次长运行结束后标为可评审，不由我合并）。</p>
@@ -102,7 +102,7 @@ h3 { margin-top: 6px; }
   <div class="facts">
     <div class="fact"><b>103 个文件</b><span>相对 main：+14,768 / −1,229 行，110 个提交（其中 33 个合并）</span></div>
     <div class="fact"><b>20 次评审</b><span>都由没写那一片的会话做；20 条“必须修”，全部修掉了</span></div>
-    <div class="fact"><b>13 次真实运行</b><span>3 次早跑、10 次最终运行；已结束 11 次，都交付了（Codex 主持的一次被它自己的安装检查挡住）；llama.cpp 和不开并行的 lz4 还在进行</span></div>
+    <div class="fact"><b>13 次真实运行</b><span>3 次早跑、10 次最终运行；已结束 12 次，都交付了（Codex 主持的一次被它自己的安装检查挡住）；llama.cpp 的最终运行还在进行</span></div>
     <div class="fact"><b>CI 13 / 13</b><span>最后的分支头上 13 项检查全部通过；一共跑了 11 次</span></div>
   </div>
   <ul>
@@ -341,7 +341,7 @@ h3 { margin-top: 6px; }
 <tr><td>llama.cpp · 最终<br><small>C++；指定的设置：core 范围，只重写 src/，performance、parallel、pair 都开</small></td><td class="id">69f1990</td><td>进行中</td><td class="n">—</td><td class="n">—</td><td class="n">22</td><td class="n">—</td><td class="n">39</td><td class="n">—</td><td>—</td><td class="n">0</td><td class="n">28</td></tr>
 <tr><td>detectron2 全量 · 最终<br><small>Python；全量选择，parallel、pair 开</small></td><td class="id">69f1990</td><td>交付，有缺口</td><td class="n">310</td><td class="n">162</td><td class="n">81</td><td class="n">60</td><td class="n">222</td><td class="n">177</td><td>—</td><td class="n">1</td><td class="n">387</td></tr>
 <tr><td>tqdm · 并行 · 最终<br><small>Python；performance、parallel、pair 都开</small></td><td class="id">50aee66</td><td>交付，有缺口</td><td class="n">158</td><td class="n">124</td><td class="n">78</td><td class="n">19</td><td class="n">26</td><td class="n">15</td><td>4 / 4</td><td class="n">0</td><td class="n">60</td></tr>
-<tr><td>lz4 全选 · 不开并行 · 最终<br><small>C，多个 scope；performance 开</small></td><td class="id">50aee66</td><td>进行中</td><td class="n">—</td><td class="n">92</td><td class="n">13</td><td class="n">—</td><td class="n">39</td><td class="n">20</td><td>—</td><td class="n">0</td><td class="n">34</td></tr>
+<tr><td>lz4 全选 · 不开并行 · 最终<br><small>C，多个 scope；performance 开</small></td><td class="id">50aee66</td><td>交付</td><td class="n">—</td><td class="n">92</td><td class="n">13</td><td class="n">—</td><td class="n">39</td><td class="n">20</td><td>6 / 6</td><td class="n">0</td><td class="n">128</td></tr>
 <tr><td>lz4 全选 · 并行 · Codex 主持<br><small>C；performance、parallel、pair 都开；author、设计者、controller 都是 Codex 会话</small></td><td class="id">50aee66</td><td>交付，有失败的检查</td><td class="n">20</td><td class="n">132</td><td class="n">65</td><td class="n">42</td><td class="n">32</td><td class="n">17</td><td>—</td><td class="n">4</td><td class="n">没有记录</td></tr>
 <tr><td>tqdm · 回归<br><small>Python；和 main 上同样的调用（不开并行）</small></td><td class="id">50aee66</td><td>交付，有缺口</td><td class="n">104</td><td class="n">41</td><td class="n">0</td><td class="n">—</td><td class="n">26</td><td class="n">14</td><td>2 / 2</td><td class="n">1</td><td class="n">61</td></tr>
 <tr><td>python-dotenv · 回归<br><small>Python；不带任何开关</small></td><td class="id">50aee66</td><td>交付</td><td class="n">52</td><td class="n">9</td><td class="n">19</td><td class="n">—</td><td class="n">9</td><td class="n">—</td><td>—</td><td class="n">0</td><td class="n">21</td></tr>
@@ -359,7 +359,7 @@ h3 { margin-top: 6px; }
 <tr><td>llama.cpp · 最终</td><td class="n">33.5</td><td class="n">—</td><td>—</td><td class="n">—</td><td class="n">—</td><td>—</td></tr>
 <tr><td>detectron2 全量 · 最终</td><td class="n">33.7</td><td class="n">105.9</td><td>6</td><td class="n">19.2</td><td class="n">162</td><td>7 个一组 52 分钟</td></tr>
 <tr><td>tqdm · 并行 · 最终</td><td class="n">34.0</td><td class="n">76.3</td><td>4</td><td class="n">14.0</td><td class="n">124</td><td>1 个 17 分钟</td></tr>
-<tr><td>lz4 全选 · 不开并行 · 最终</td><td class="n">14.4</td><td class="n">44.3</td><td>1</td><td class="n">18.2 + 13.7</td><td class="n">92</td><td>—</td></tr>
+<tr><td>lz4 全选 · 不开并行 · 最终</td><td class="n">14.4</td><td class="n">44.3</td><td>1</td><td class="n">18.2 + 13.7</td><td class="n">92</td><td>1 个 58 分钟；1 个 34 分钟；1 个 74 分钟；2 个一组 35 分钟</td></tr>
 <tr><td>lz4 全选 · 并行 · Codex 主持</td><td class="n">1.1</td><td class="n">117.8</td><td>8</td><td class="n">12.7</td><td class="n">132</td><td>6 个一组 27 分钟；1 个 12 分钟</td></tr>
 <tr><td>tqdm · 回归</td><td class="n">3.7</td><td class="n">30.8</td><td>3</td><td class="n">5.9</td><td class="n">41</td><td>1 个 20 分钟</td></tr>
 <tr><td>python-dotenv · 回归</td><td class="n">8.8</td><td class="n">0.0</td><td>—</td><td class="n">—</td><td class="n">9</td><td>1 个 8 分钟</td></tr>
@@ -377,7 +377,7 @@ h3 { margin-top: 6px; }
       <tr><td class="id">detectron2 全量</td><td>朋友报告里的参照运行：整次 176，冻结 113，首版 41.7，第一次抓 9.6。11 月 24 日在 main 上的一次：提交后 6 小时 57 分钟，3 次修复</td><td>首版就绪 124（8 个 scope 一组 51.3，其中一个又重写 51.4）。冻结 140：第一次抓 31.3，设计 80.5，设计后抓 25.4。主作业 178，整次 274。交付，有缺口；1 次修复</td><td>交付，有缺口（和以往同一个）；1 次修复（2.9 分钟）。首版就绪 59.5（7 个 scope 一组 51.8）。冻结 162：第一次抓 33.7，设计 105.9，设计后抓 19.2；其中排队 56。主作业 198，整次 310。提交后 3 小时 57 分钟结束</td></tr>
       <tr><td class="id">tqdm<br><small>并行、pair、性能</small></td><td>没有同样设置的运行</td><td>整次 53；主作业 25（设计 15.2）；首版就绪 21</td><td>整次 158；主作业 128，其中排队 78；首版就绪 19。交付结果相同</td></tr>
       <tr><td class="id">tqdm<br><small>和 main 上同样的调用</small></td><td>整次 81，主作业 61</td><td>—</td><td>整次 104，主作业 68（设计 30.8）。交付结果相同</td></tr>
-      <tr><td class="id">lz4 全选<br><small>不开并行</small></td><td>上一项工作的 pair 运行：155（3 个 scope 一个接一个写）</td><td>—</td><td>进行中</td></tr>
+      <tr><td class="id">lz4 全选<br><small>不开并行</small></td><td>上一项工作的 pair 运行：155（3 个 scope 一个接一个写）</td><td>—</td><td>成功，没有缺口；第一次比对就全部通过，性能 6 / 6。主作业 306：冻结 92（设计 44.3；settle 之后强制重抓 13.7）；首版 202：前三个 scope 一个接一个（58.0、34.1、74.5），最后一层的两个一起（35.2）</td></tr>
       <tr><td class="id">四个小仓库<br><small>主作业分钟</small></td><td>python-dotenv 21，uuid 48，superjson 101，antfu/utils 23</td><td>—</td><td>python-dotenv 34（其中排队 19），uuid 116（排队 17；批次落到另一种节点上，按 main 的规则重抓一次 22），superjson 74（排队 11；同样重抓一次 9），antfu/utils 32。四个都成功</td></tr>
     </tbody>
   </table></div>
@@ -385,7 +385,7 @@ h3 { margin-top: 6px; }
 
   <h3>5.4 这些运行说明了什么</h3>
   <ul>
-    <li><b>首版一组写，在三个仓库上都按预期工作。</b>detectron2 的 7 个 scope 同时写，51.8 分钟写完，草稿作业 59.5 分钟交出首版（早跑 124 分钟，朋友的参照运行里首版是 41.7 分钟）。llama.cpp 早跑按当时的版本分两组写，120.5 分钟就绪（参照 167 和 143）；最终运行里 10 个 scope 一组、同时 8 个，进行中。 Codex 会话写 lz4 的 6 个 scope 一组用了 26.9 分钟。</li>
+    <li><b>首版一组写，在三个仓库上都按预期工作。</b>detectron2 的 7 个 scope 同时写，51.8 分钟写完，草稿作业 59.5 分钟交出首版（早跑 124 分钟，朋友的参照运行里首版是 41.7 分钟）。llama.cpp 早跑按当时的版本分两组写，120.5 分钟就绪（参照 167 和 143）；最终运行里 10 个 scope 一组、同时 8 个，进行中。 Codex 会话写 lz4 的 6 个 scope 一组用了 26.9 分钟。同一个仓库不开并行模式的那次运行（5 个 scope，4 层）首版写了 202 分钟：前三个 scope 一个接一个，58、34、75 分钟，最后一层的两个一起 35 分钟。</li>
     <li><b>首版 author 的接口说明送到了，被引用的声明都保住了。</b>detectron2 的 7 个 author 和 lz4 的 6 个 Codex author 都读到了这块说明。detectron2 上它一共点名 84 个“被同组别的 scope 引用”的文件、64 个“引用了但还没写出来”的文件（另有 83 个只给了个数）。写完的首版里这 84 个文件都在原来的路径上；别的 scope 的原版文件从它们引用的 261 个名字全部还在；其中 212 个函数和类的参数与原版一致，104 个类的 455 个方法也是。这是对声明的静态核对，不是行为；也没有一次不带说明的对照运行，所以只能说声明保住了，不能说是说明的功劳。llama.cpp 上没有 author 收到说明，这是对的：10 个 scope 只含 src/ 下的 32 个 .cpp 文件，它们引用的头文件全是保留文件，scope 之间没有互相引用。</li>
     <li><b>切法。</b>三个仓库的 plan 都按规则 2 切。detectron2 合并前 8 个 scope，合并后 7 个（一个 8,467 token 的 scope 并进了别的）；llama.cpp 没有小 scope（10 个，37,935 到 70,531 token）；lz4 有一个小 scope（5,383 token）按现在的规则没能合并，仍占了一个会话。</li>
     <li><b>不开并行模式的 job 不会因为新切法多写会话。</b>这类 job 一个 scope 接一个 scope 地写，scope 多一个就多一段时间。把 main 的切法、移植的规则 2、现在的规则分别放到今晚各次运行的 plan 上：不开并行的 lz4（17 个功能，约 24.7 万 token）三种切法都是 5 个 scope、4 层；tqdm 和四个小仓库都是 1 个 scope。在 54 份真实 plan 上，main 是 238 个 scope、199 层，移植的规则是 247 个、179 层，现在是 232 个、179 层：比 main 少 6 个会话（都在 llama.cpp 的 14 份 plan 上，其中两份多 1 个）。</li>
