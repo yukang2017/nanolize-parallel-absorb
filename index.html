@@ -91,6 +91,7 @@ h3 { margin-top: 6px; }
   <h1>并行分支吸收记录</h1>
   <p class="lead">按已发布的方案，把一个并行分支（author 并行写首版、冻结并行）吸收进了 nanolize 最新的 main。这一页记录：整理出的问题、修改的内容和方式、端到端验证的情况，以及修改之后的情况。</p>
   <p>方案页：<a href="https://yukangchen.com/nanolize-parallel-absorb-plan/">并行方案吸收计划</a>（第二版，含 6 条决定）。基点：main <code>ce38e717</code>。交付：分支 <code>claude/parallel-absorb</code>，分支头 <code>b705fb03</code>，拉取请求 #84（已标为可评审，没有合并）。</p>
+  <p><b>后续（12 月 1 日）：</b>朋友的分支之后又新增了一个提交，对它的分析、吸收和一次 detectron2 的验证见 <a href="https://yukangchen.com/nanolize-parallel-absorb-2/">并行分支吸收记录（二）</a>。本页记录的是第一轮，分支头和数字都是第一轮结束时的。</p>
   <nav class="toc" aria-label="目录">
     <a href="#sum">1 结果</a><a href="#problems">2 整理出的问题</a><a href="#changes">3 修改的内容和方式</a><a href="#reviews">4 评审</a><a href="#e2e">5 端到端验证</a><a href="#after">6 修改之后的情况</a><a href="#record">7 记录</a>
   </nav>
@@ -100,7 +101,7 @@ h3 { margin-top: 6px; }
   <h2>1. 结果</h2>
   <p class="lead">朋友分支上已经实现的 12 项全部进了新分支，方案里列的 8 处修改全部做了。实施中又找到并修掉了一批方案里没有预见到的问题，其中最重的几条在移植来的代码本身，是评审和真实运行查出来的。</p>
   <div class="facts">
-    <div class="fact"><b>103 个文件</b><span>相对 main：+14,768 / −1,229 行，110 个提交（其中 33 个合并）</span></div>
+    <div class="fact"><b>103 个文件</b><span>相对 main：+14,927 / −1,229 行，116 个提交（其中 36 个合并）</span></div>
     <div class="fact"><b>20 次评审</b><span>都由没写那一片的会话做；20 条“必须修”，全部修掉了</span></div>
     <div class="fact"><b>13 次真实运行</b><span>3 次早跑、10 次最终运行，全部跑到交付：6 次成功，6 次带缺口交付（缺口在第 5 节逐个说明），1 次（Codex 主持）被它自己的安装检查挡住</span></div>
     <div class="fact"><b>CI 13 / 13</b><span>最后的分支头上 13 项检查全部通过；一共跑了 11 次</span></div>
@@ -405,7 +406,7 @@ h3 { margin-top: 6px; }
   <h2>6. 修改之后的情况</h2>
   <h3>6.1 分支现在是什么样</h3>
   <ul>
-    <li>分支 <code>claude/parallel-absorb</code>，分支头 <code>b705fb03</code>，基于 main <code>ce38e717</code>：103 个文件，+14,768 / −1,229 行，其中测试 52 个文件、+10,071 行，新增 10 个测试文件。</li>
+    <li>分支 <code>claude/parallel-absorb</code>，分支头 <code>b705fb03</code>，基于 main <code>ce38e717</code>：103 个文件，+14,927 / −1,229 行，其中测试 52 个文件、+10,222 行，新增 10 个测试文件。</li>
     <li>拉取请求 #84：已标为可评审，说明里写了修改、发现的问题和验证情况。没有合并：合并由仓库的所有者决定。</li>
     <li>CI：一共 11 次。最后的分支头（第 11 次）13 项全过。此前：只含移植的版本第一次就 13 项全过；7 次跑完的里面 6 次全过，1 次因两条文字测试失败（下一次推送修好）；3 次被后一次推送取消（D17、D24）。</li>
   </ul>
